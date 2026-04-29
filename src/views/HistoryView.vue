@@ -1,109 +1,127 @@
 <template>
-  <div class="history-view">
-    <div class="page-header">
-      <h2>养护历史</h2>
-      <p>查看所有绿植的养护记录</p>
-    </div>
-    
-    <!-- 统计信息 -->
-    <div class="stats-section card" v-if="allHistory.length > 0">
-      <div class="stat-item">
-        <span class="stat-number">{{ allHistory.length }}</span>
-        <span class="stat-label">总记录数</span>
+  <!-- 加载中状态 - 显示骨架屏 -->
+  <template v-if="isLoading">
+    <HistorySkeleton />
+  </template>
+  
+  <!-- 加载完成状态 -->
+  <template v-else>
+    <div class="history-view">
+      <div class="page-header">
+        <h2>养护历史</h2>
+        <p>查看所有绿植的养护记录</p>
       </div>
-      <div class="stat-item">
-        <span class="stat-number">{{ waterCount }}</span>
-        <span class="stat-label">浇水记录</span>
-      </div>
-      <div class="stat-item">
-        <span class="stat-number">{{ fertilizeCount }}</span>
-        <span class="stat-label">施肥记录</span>
-      </div>
-    </div>
-    
-    <!-- 筛选选项 -->
-    <div class="filter-section card">
-      <div class="filter-row">
-        <div class="filter-item">
-          <label class="filter-label">类型筛选</label>
-          <select v-model="filterType" class="form-select" @change="handleFilterChange">
-            <option value="all">全部</option>
-            <option value="water">浇水</option>
-            <option value="fertilize">施肥</option>
-          </select>
+      
+      <!-- 统计信息 -->
+      <transition name="fade">
+        <div class="stats-section card" v-if="allHistory.length > 0">
+          <div class="stat-item">
+            <span class="stat-number">{{ allHistory.length }}</span>
+            <span class="stat-label">总记录数</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-number">{{ waterCount }}</span>
+            <span class="stat-label">浇水记录</span>
+          </div>
+          <div class="stat-item">
+            <span class="stat-number">{{ fertilizeCount }}</span>
+            <span class="stat-label">施肥记录</span>
+          </div>
         </div>
-        
-        <div class="filter-item" v-if="plants.length > 0">
-          <label class="filter-label">植物筛选</label>
-          <select v-model="filterPlantId" class="form-select" @change="handleFilterChange">
-            <option value="all">全部植物</option>
-            <option v-for="plant in plants" :key="plant.id" :value="plant.id">
-              {{ plant.name }}
-            </option>
-          </select>
-        </div>
-      </div>
-    </div>
-    
-    <!-- 历史记录列表 -->
-    <div class="history-list-section" v-if="filteredHistory.length > 0">
-      <div 
-        v-for="(group, dateKey) in groupedHistory" 
-        :key="dateKey"
-        class="history-group"
-      >
-        <h3 class="date-header">
-          <span class="date-icon">📅</span>
-          {{ formatDateGroup(dateKey) }}
-          <span class="date-count">({{ group.length }}条)</span>
-        </h3>
-        <div class="history-items">
-          <div 
-            v-for="record in group" 
-            :key="record.id"
-            class="history-item card"
-            @click="goToPlantDetail(record.plantId)"
-          >
-            <div class="history-item-header">
-              <span class="history-icon-large">{{ getHistoryIcon(record.type) }}</span>
-              <div class="history-item-info">
-                <h4 class="history-plant-name">
-                  {{ getPlantName(record.plantId) }}
-                </h4>
-                <p class="history-type-time">
-                  <span class="type-badge" :class="record.type">
-                    {{ getHistoryTypeText(record.type) }}
-                  </span>
-                  <span class="time-text">{{ formatTime(record.createdAt) }}</span>
-                </p>
-              </div>
-              <span class="arrow-icon">›</span>
-            </div>
-            <div class="history-item-notes" v-if="record.notes">
-              <p>{{ record.notes }}</p>
-            </div>
+      </transition>
+      
+      <!-- 筛选选项 -->
+      <div class="filter-section card">
+        <div class="filter-row">
+          <div class="filter-item">
+            <label class="filter-label">类型筛选</label>
+            <select v-model="filterType" class="form-select" @change="handleFilterChange">
+              <option value="all">全部</option>
+              <option value="water">浇水</option>
+              <option value="fertilize">施肥</option>
+            </select>
+          </div>
+          
+          <div class="filter-item" v-if="plants.length > 0">
+            <label class="filter-label">植物筛选</label>
+            <select v-model="filterPlantId" class="form-select" @change="handleFilterChange">
+              <option value="all">全部植物</option>
+              <option v-for="plant in plants" :key="plant.id" :value="plant.id">
+                {{ plant.name }}
+              </option>
+            </select>
           </div>
         </div>
       </div>
+      
+      <!-- 历史记录列表 -->
+      <transition-group name="list-fade" tag="div" class="history-list-section" v-if="filteredHistory.length > 0">
+        <div 
+          v-for="(group, dateKey) in groupedHistory" 
+          :key="dateKey"
+          class="history-group"
+        >
+          <h3 class="date-header">
+            <span class="date-icon">📅</span>
+            {{ formatDateGroup(dateKey) }}
+            <span class="date-count">({{ group.length }}条)</span>
+          </h3>
+          <div class="history-items">
+            <div 
+              v-for="record in group" 
+              :key="record.id"
+              class="history-item card"
+              @click="goToPlantDetail(record.plantId)"
+            >
+              <div class="history-item-header">
+                <span class="history-icon-large">{{ getHistoryIcon(record.type) }}</span>
+                <div class="history-item-info">
+                  <h4 class="history-plant-name">
+                    {{ getPlantName(record.plantId) }}
+                  </h4>
+                  <p class="history-type-time">
+                    <span class="type-badge" :class="record.type">
+                      {{ getHistoryTypeText(record.type) }}
+                    </span>
+                    <span class="time-text">{{ formatTime(record.createdAt) }}</span>
+                  </p>
+                </div>
+                <span class="arrow-icon">›</span>
+              </div>
+              <div class="history-item-notes" v-if="record.notes">
+                <p>{{ record.notes }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </transition-group>
+      
+      <!-- 空状态 -->
+      <transition name="fade">
+        <div class="empty-state card" v-else>
+          <div class="empty-icon">📜</div>
+          <h3>{{ allHistory.length === 0 ? '暂无养护记录' : '该筛选条件下没有记录' }}</h3>
+          <p>{{ allHistory.length === 0 
+            ? '开始为你的绿植记录浇水施肥吧！' 
+            : '可以尝试修改筛选条件' }}</p>
+        </div>
+      </transition>
     </div>
-    
-    <!-- 空状态 -->
-    <div class="empty-state card" v-else>
-      <div class="empty-icon">📜</div>
-      <h3>暂无养护记录</h3>
-      <p>开始为你的绿植记录浇水施肥吧！</p>
-    </div>
-  </div>
+  </template>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
+import HistorySkeleton from '@/components/HistorySkeleton.vue'
 import { historyStorage, plantStorage } from '@/utils/storage'
 import { formatDate } from '@/utils/dateUtils'
 import { toast } from '@/utils/notification'
 
 const router = useRouter()
+
+// 加载状态
+const isLoading = ref(true)
 
 // 筛选条件
 const filterType = ref('all')
@@ -178,17 +196,29 @@ const groupedHistory = computed(() => {
 })
 
 // 加载数据
-const loadData = () => {
-  plants.value = plantStorage.getAll()
-  allHistory.value = historyStorage.getAll().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+const loadData = async () => {
+  isLoading.value = true
   
-  // 验证当前选中的植物是否存在
-  if (filterPlantId.value !== 'all') {
-    const plantExists = plantStorage.getById(filterPlantId.value)
-    if (!plantExists) {
-      filterPlantId.value = 'all'
+  await nextTick()
+  
+  requestAnimationFrame(() => {
+    try {
+      plants.value = plantStorage.getAll()
+      allHistory.value = historyStorage.getAll().sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+      
+      // 验证当前选中的植物是否存在
+      if (filterPlantId.value !== 'all') {
+        const plantExists = plantStorage.getById(filterPlantId.value)
+        if (!plantExists) {
+          filterPlantId.value = 'all'
+        }
+      }
+    } catch (error) {
+      console.error('加载历史记录失败:', error)
+    } finally {
+      isLoading.value = false
     }
-  }
+  })
 }
 
 // 获取植物名称
@@ -300,6 +330,17 @@ onMounted(() => {
   color: var(--text-muted);
 }
 
+/* 淡入动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
 /* 筛选区域 */
 .filter-section {
   margin-bottom: var(--spacing-md);
@@ -326,6 +367,18 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--spacing-lg);
+}
+
+/* 列表动画 */
+.list-fade-enter-active,
+.list-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.list-fade-enter-from,
+.list-fade-leave-to {
+  opacity: 0;
+  transform: translateY(10px);
 }
 
 .history-group {

@@ -1,125 +1,147 @@
 <template>
-  <div class="plant-detail-view" v-if="plant">
-    <!-- 头部信息 -->
-    <div class="detail-header">
-      <div class="plant-image-large">
-        <img :src="plant.image || defaultPlantImage" :alt="plant.name" class="plant-img-large" />
-      </div>
-      <div class="plant-info-header">
-        <h2>{{ plant.name }}</h2>
-        <span class="category-tag-large">{{ categoryName }}</span>
-      </div>
-    </div>
-    
-    <!-- 养护信息 -->
-    <div class="card care-section">
-      <h3 class="section-title">养护信息</h3>
-      
-      <div class="care-grid">
-        <div class="care-item" v-if="plant.lastWateredAt">
-          <span class="care-icon-large">💧</span>
-          <div class="care-text">
-            <p class="care-label">上次浇水</p>
-            <p class="care-value">{{ formatDate(plant.lastWateredAt) }}</p>
-          </div>
-        </div>
-        
-        <div class="care-item" v-if="plant.lastFertilizedAt">
-          <span class="care-icon-large">🌱</span>
-          <div class="care-text">
-            <p class="care-label">上次施肥</p>
-            <p class="care-value">{{ formatDate(plant.lastFertilizedAt) }}</p>
-          </div>
-        </div>
-        
-        <div class="care-item" v-if="plant.waterReminderDays">
-          <span class="care-icon-large" :class="{ 'icon-warning': isWaterReminderOverdue }">⏰</span>
-          <div class="care-text">
-            <p class="care-label">浇水提醒</p>
-            <p class="care-value" :class="{ 'text-danger': isWaterReminderOverdue }">
-              每{{ plant.waterReminderDays }}天
-              <span v-if="waterReminderStatus" class="status-badge">
-                {{ waterReminderStatus }}
-              </span>
-            </p>
-          </div>
-        </div>
-        
-        <div class="care-item" v-if="plant.fertilizeReminderDays">
-          <span class="care-icon-large" :class="{ 'icon-warning': isFertilizeReminderOverdue }">📅</span>
-          <div class="care-text">
-            <p class="care-label">施肥提醒</p>
-            <p class="care-value" :class="{ 'text-danger': isFertilizeReminderOverdue }">
-              每{{ plant.fertilizeReminderDays }}天
-              <span v-if="fertilizeReminderStatus" class="status-badge">
-                {{ fertilizeReminderStatus }}
-              </span>
-            </p>
-          </div>
-        </div>
-      </div>
-      
-      <!-- 快速操作按钮 -->
-      <div class="quick-actions-large">
-        <button class="btn btn-primary" @click="handleWater" :disabled="isProcessing">
-          <span v-if="isProcessing && processingType === 'water'" class="loading-spinner small"></span>
-          💧 浇水
-        </button>
-        <button class="btn btn-secondary" @click="handleFertilize" :disabled="isProcessing">
-          <span v-if="isProcessing && processingType === 'fertilize'" class="loading-spinner small"></span>
-          🌱 施肥
-        </button>
-      </div>
-    </div>
-    
-    <!-- 备注信息 -->
-    <div class="card notes-section" v-if="plant.notes">
-      <h3 class="section-title">备注</h3>
-      <p class="notes-text">{{ plant.notes }}</p>
-    </div>
-    
-    <!-- 养护历史 -->
-    <div class="card history-section">
-      <h3 class="section-title">养护历史</h3>
-      <div class="history-list">
-        <div class="history-item" v-for="record in plantHistory" :key="record.id">
-          <span class="history-icon">{{ getHistoryIcon(record.type) }}</span>
-          <div class="history-content">
-            <p class="history-type">{{ getHistoryTypeText(record.type) }}</p>
-            <p class="history-time">{{ formatDate(record.createdAt) }}</p>
-          </div>
-          <p class="history-notes" v-if="record.notes">{{ record.notes }}</p>
-        </div>
-        
-        <div class="empty-history" v-if="plantHistory.length === 0">
-          <p>暂无养护记录</p>
-        </div>
-      </div>
-    </div>
-    
-    <!-- 删除按钮 -->
-    <div class="delete-section">
-      <button class="btn btn-danger btn-block" @click="handleDelete" :disabled="isProcessing">
-        删除这个绿植
+  <!-- 加载中状态 - 显示骨架屏 -->
+  <template v-if="isLoading">
+    <PlantDetailSkeleton />
+  </template>
+  
+  <!-- 加载完成状态 -->
+  <template v-else>
+    <!-- 植物不存在状态 -->
+    <div class="not-found-state card" v-if="!plant">
+      <div class="not-found-icon">🔍</div>
+      <h3>植物不存在</h3>
+      <p>该植物可能已被删除或不存在</p>
+      <button class="btn btn-primary" @click="router.push('/')">
+        返回首页
       </button>
     </div>
-  </div>
-  
-  <div class="loading-state" v-else>
-    <div class="loading-spinner large"></div>
-    <p>加载中...</p>
-  </div>
+    
+    <!-- 植物详情 -->
+    <div class="plant-detail-view" v-else>
+      <!-- 头部信息 -->
+      <div class="detail-header">
+        <div class="plant-image-large">
+          <img :src="plant.image || defaultPlantImage" :alt="plant.name" class="plant-img-large" />
+        </div>
+        <div class="plant-info-header">
+          <h2>{{ plant.name }}</h2>
+          <span class="category-tag-large">{{ categoryName }}</span>
+        </div>
+      </div>
+      
+      <!-- 养护信息 -->
+      <div class="card care-section">
+        <h3 class="section-title">养护信息</h3>
+        
+        <div class="care-grid">
+          <div class="care-item" v-if="plant.lastWateredAt">
+            <span class="care-icon-large">💧</span>
+            <div class="care-text">
+              <p class="care-label">上次浇水</p>
+              <p class="care-value">{{ formatDate(plant.lastWateredAt) }}</p>
+            </div>
+          </div>
+          
+          <div class="care-item" v-if="plant.lastFertilizedAt">
+            <span class="care-icon-large">🌱</span>
+            <div class="care-text">
+              <p class="care-label">上次施肥</p>
+              <p class="care-value">{{ formatDate(plant.lastFertilizedAt) }}</p>
+            </div>
+          </div>
+          
+          <div class="care-item" v-if="plant.waterReminderDays">
+            <span class="care-icon-large" :class="{ 'icon-warning': isWaterReminderOverdue }">⏰</span>
+            <div class="care-text">
+              <p class="care-label">浇水提醒</p>
+              <p class="care-value" :class="{ 'text-danger': isWaterReminderOverdue }">
+                每{{ plant.waterReminderDays }}天
+                <span v-if="waterReminderStatus" class="status-badge">
+                  {{ waterReminderStatus }}
+                </span>
+              </p>
+            </div>
+          </div>
+          
+          <div class="care-item" v-if="plant.fertilizeReminderDays">
+            <span class="care-icon-large" :class="{ 'icon-warning': isFertilizeReminderOverdue }">📅</span>
+            <div class="care-text">
+              <p class="care-label">施肥提醒</p>
+              <p class="care-value" :class="{ 'text-danger': isFertilizeReminderOverdue }">
+                每{{ plant.fertilizeReminderDays }}天
+                <span v-if="fertilizeReminderStatus" class="status-badge">
+                  {{ fertilizeReminderStatus }}
+                </span>
+              </p>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 快速操作按钮 -->
+        <div class="quick-actions-large">
+          <button class="btn btn-primary" @click="handleWater" :disabled="isProcessing">
+            <span v-if="isProcessing && processingType === 'water'" class="loading-spinner small"></span>
+            💧 浇水
+          </button>
+          <button class="btn btn-secondary" @click="handleFertilize" :disabled="isProcessing">
+            <span v-if="isProcessing && processingType === 'fertilize'" class="loading-spinner small"></span>
+            🌱 施肥
+          </button>
+        </div>
+      </div>
+      
+      <!-- 备注信息 -->
+      <transition name="fade">
+        <div class="card notes-section" v-if="plant.notes">
+          <h3 class="section-title">备注</h3>
+          <p class="notes-text">{{ plant.notes }}</p>
+        </div>
+      </transition>
+      
+      <!-- 养护历史 -->
+      <div class="card history-section">
+        <h3 class="section-title">养护历史</h3>
+        <div class="history-list">
+          <transition-group name="list-fade" tag="div">
+            <div class="history-item" v-for="record in plantHistory" :key="record.id">
+              <span class="history-icon">{{ getHistoryIcon(record.type) }}</span>
+              <div class="history-content">
+                <p class="history-type">{{ getHistoryTypeText(record.type) }}</p>
+                <p class="history-time">{{ formatDate(record.createdAt) }}</p>
+              </div>
+              <p class="history-notes" v-if="record.notes">{{ record.notes }}</p>
+            </div>
+          </transition-group>
+          
+          <div class="empty-history" v-if="plantHistory.length === 0">
+            <p>暂无养护记录</p>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 删除按钮 -->
+      <div class="delete-section">
+        <button class="btn btn-danger btn-block" @click="handleDelete" :disabled="isProcessing">
+          删除这个绿植
+        </button>
+      </div>
+    </div>
+  </template>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import PlantDetailSkeleton from '@/components/PlantDetailSkeleton.vue'
 import { plantStorage, categoryStorage, historyStorage } from '@/utils/storage'
 import { formatDate, getReminderStatus, isReminderOverdue } from '@/utils/dateUtils'
 import { toast, confirm } from '@/utils/notification'
 
 const route = useRoute()
 const router = useRouter()
+
+// 加载状态
+const isLoading = ref(true)
 
 // 植物数据
 const plant = ref(null)
@@ -173,14 +195,27 @@ const fertilizeReminderStatus = computed(() => {
 })
 
 // 加载植物数据
-const loadPlantData = () => {
-  const plantId = route.params.id
-  plant.value = plantStorage.getById(plantId)
+const loadPlantData = async () => {
+  isLoading.value = true
   
-  if (plant.value) {
-    // 加载历史记录
-    plantHistory.value = historyStorage.getByPlantId(plantId)
-  }
+  await nextTick()
+  
+  requestAnimationFrame(() => {
+    try {
+      const plantId = route.params.id
+      plant.value = plantStorage.getById(plantId)
+      
+      if (plant.value) {
+        // 加载历史记录
+        plantHistory.value = historyStorage.getByPlantId(plantId)
+      }
+    } catch (error) {
+      console.error('加载植物数据失败:', error)
+      plant.value = null
+    } finally {
+      isLoading.value = false
+    }
+  })
 }
 
 // 获取历史记录图标
@@ -319,6 +354,30 @@ onMounted(() => {
   padding-bottom: var(--spacing-xl);
 }
 
+/* 植物不存在状态 */
+.not-found-state {
+  text-align: center;
+  padding: var(--spacing-xl);
+  margin-top: var(--spacing-xl);
+}
+
+.not-found-icon {
+  font-size: 3rem;
+  margin-bottom: var(--spacing-md);
+}
+
+.not-found-state h3 {
+  margin: 0 0 var(--spacing-sm) 0;
+  font-size: 1.25rem;
+  color: var(--text-color);
+}
+
+.not-found-state p {
+  margin: 0 0 var(--spacing-md) 0;
+  font-size: 0.875rem;
+  color: var(--text-muted);
+}
+
 .detail-header {
   display: flex;
   gap: var(--spacing-md);
@@ -449,6 +508,17 @@ onMounted(() => {
   cursor: not-allowed;
 }
 
+/* 淡入动画 */
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
 .notes-text {
   margin: 0;
   line-height: 1.6;
@@ -478,6 +548,18 @@ onMounted(() => {
 
 .history-item:last-child {
   border-bottom: none;
+}
+
+/* 列表动画 */
+.list-fade-enter-active,
+.list-fade-leave-active {
+  transition: all 0.3s ease;
+}
+
+.list-fade-enter-from,
+.list-fade-leave-to {
+  opacity: 0;
+  transform: translateX(-10px);
 }
 
 .history-icon {
@@ -520,16 +602,6 @@ onMounted(() => {
 
 .delete-section {
   margin-top: var(--spacing-xl);
-}
-
-.loading-state {
-  text-align: center;
-  padding: var(--spacing-xl);
-  color: var(--text-muted);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--spacing-md);
 }
 
 /* 加载动画 */
@@ -591,6 +663,11 @@ onMounted(() => {
   .history-item:hover {
     margin: 0 calc(-1 * var(--spacing-sm));
     padding: var(--spacing-sm);
+  }
+  
+  .not-found-state {
+    margin-top: var(--spacing-lg);
+    padding: var(--spacing-lg);
   }
 }
 </style>

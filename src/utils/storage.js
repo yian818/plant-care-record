@@ -158,11 +158,33 @@ function generateId() {
 // ==================== 数据验证方法 ====================
 
 /**
+ * 检查植物名称是否重复
+ * @param {string} name - 植物名称
+ * @param {string} excludeId - 需要排除的植物ID（用于更新时）
+ * @returns {boolean} 是否重复
+ */
+function isPlantNameDuplicate(name, excludeId = null) {
+  if (!name || typeof name !== 'string') return false
+  
+  const trimmedName = name.trim().toLowerCase()
+  const plants = plantStorage.getAll()
+  
+  return plants.some(plant => {
+    // 如果有排除ID，则跳过该ID
+    if (excludeId && plant.id === excludeId) {
+      return false
+    }
+    return plant.name.trim().toLowerCase() === trimmedName
+  })
+}
+
+/**
  * 验证植物数据
  * @param {object} plant - 植物数据
+ * @param {string} excludeId - 需要排除的植物ID（用于更新时）
  * @returns {object} 验证结果 { valid: boolean, errors: string[] }
  */
-function validatePlant(plant) {
+function validatePlant(plant, excludeId = null) {
   const errors = []
   
   if (!plant || typeof plant !== 'object') {
@@ -172,6 +194,11 @@ function validatePlant(plant) {
   
   if (!plant.name || typeof plant.name !== 'string' || plant.name.trim() === '') {
     errors.push('植物名称不能为空')
+  } else {
+    // 检查名称重复
+    if (isPlantNameDuplicate(plant.name, excludeId)) {
+      errors.push(`植物名称"${plant.name.trim()}"已存在`)
+    }
   }
   
   if (!plant.categoryId) {
@@ -524,9 +551,9 @@ export const plantStorage = {
       return null
     }
     
-    // 合并数据并验证
+    // 合并数据并验证（排除当前ID用于名称重复检查）
     const updatedPlant = { ...plants[index], ...updates }
-    const validation = validatePlant(updatedPlant)
+    const validation = validatePlant(updatedPlant, id)
     
     if (!validation.valid) {
       console.error('植物数据验证失败:', validation.errors)
