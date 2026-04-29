@@ -22,15 +22,15 @@
         <div class="reminder-item" v-if="plant.waterReminderDays">
           <span class="reminder-dot" :class="{ overdue: isWaterReminderOverdue }"></span>
           <span>浇水提醒: 每{{ plant.waterReminderDays }}天</span>
-          <span class="reminder-status" v-if="nextWaterDate">
-            {{ getReminderStatus(plant.lastWateredAt, plant.waterReminderDays) }}
+          <span class="reminder-status" v-if="waterReminderStatus">
+            {{ waterReminderStatus }}
           </span>
         </div>
         <div class="reminder-item" v-if="plant.fertilizeReminderDays">
           <span class="reminder-dot" :class="{ overdue: isFertilizeReminderOverdue }"></span>
           <span>施肥提醒: 每{{ plant.fertilizeReminderDays }}天</span>
-          <span class="reminder-status" v-if="nextFertilizeDate">
-            {{ getReminderStatus(plant.lastFertilizedAt, plant.fertilizeReminderDays) }}
+          <span class="reminder-status" v-if="fertilizeReminderStatus">
+            {{ fertilizeReminderStatus }}
           </span>
         </div>
       </div>
@@ -50,6 +50,8 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { categoryStorage, historyStorage, plantStorage } from '@/utils/storage'
+import { formatDate, getReminderStatus, isReminderOverdue } from '@/utils/dateUtils'
+import { toast } from '@/utils/notification'
 
 const props = defineProps({
   plant: {
@@ -57,6 +59,8 @@ const props = defineProps({
     required: true
   }
 })
+
+const emit = defineEmits(['update'])
 
 const router = useRouter()
 
@@ -70,66 +74,37 @@ const categoryName = computed(() => {
   return category ? category.name : '未分类'
 })
 
-// 计算下次浇水日期
-const nextWaterDate = computed(() => {
-  if (!props.plant.waterReminderDays) return null
-  const lastDate = props.plant.lastWateredAt ? new Date(props.plant.lastWateredAt) : new Date(props.plant.createdAt)
-  const nextDate = new Date(lastDate)
-  nextDate.setDate(nextDate.getDate() + props.plant.waterReminderDays)
-  return nextDate
-})
-
-// 计算下次施肥日期
-const nextFertilizeDate = computed(() => {
-  if (!props.plant.fertilizeReminderDays) return null
-  const lastDate = props.plant.lastFertilizedAt ? new Date(props.plant.lastFertilizedAt) : new Date(props.plant.createdAt)
-  const nextDate = new Date(lastDate)
-  nextDate.setDate(nextDate.getDate() + props.plant.fertilizeReminderDays)
-  return nextDate
-})
-
 // 检查浇水提醒是否过期
 const isWaterReminderOverdue = computed(() => {
-  if (!nextWaterDate.value) return false
-  return nextWaterDate.value < new Date()
+  if (!props.plant.waterReminderDays) return false
+  return isReminderOverdue(
+    props.plant.lastWateredAt, 
+    props.plant.waterReminderDays, 
+    props.plant.createdAt
+  )
 })
 
 // 检查施肥提醒是否过期
 const isFertilizeReminderOverdue = computed(() => {
-  if (!nextFertilizeDate.value) return false
-  return nextFertilizeDate.value < new Date()
+  if (!props.plant.fertilizeReminderDays) return false
+  return isReminderOverdue(
+    props.plant.lastFertilizedAt, 
+    props.plant.fertilizeReminderDays, 
+    props.plant.createdAt
+  )
 })
 
-// 格式化日期
-const formatDate = (dateString) => {
-  if (!dateString) return ''
-  const date = new Date(dateString)
-  const now = new Date()
-  const diffDays = Math.floor((now - date) / (1000 * 60 * 60 * 24))
-  
-  if (diffDays === 0) return '今天'
-  if (diffDays === 1) return '昨天'
-  if (diffDays < 7) return `${diffDays}天前`
-  
-  return `${date.getMonth() + 1}/${date.getDate()}`
-}
+// 浇水提醒状态文本
+const waterReminderStatus = computed(() => {
+  if (!props.plant.waterReminderDays) return ''
+  return getReminderStatus(props.plant.lastWateredAt || props.plant.createdAt, props.plant.waterReminderDays)
+})
 
-// 获取提醒状态
-const getReminderStatus = (lastDate, reminderDays) => {
-  if (!reminderDays) return ''
-  
-  const now = new Date()
-  const baseDate = lastDate ? new Date(lastDate) : new Date(props.plant.createdAt)
-  const nextDate = new Date(baseDate)
-  nextDate.setDate(nextDate.getDate() + reminderDays)
-  
-  const diffDays = Math.ceil((nextDate - now) / (1000 * 60 * 60 * 24))
-  
-  if (diffDays <= 0) return '已过期'
-  if (diffDays === 1) return '明天'
-  if (diffDays <= 3) return `${diffDays}天后`
-  return ''
-}
+// 施肥提醒状态文本
+const fertilizeReminderStatus = computed(() => {
+  if (!props.plant.fertilizeReminderDays) return ''
+  return getReminderStatus(props.plant.lastFertilizedAt || props.plant.createdAt, props.plant.fertilizeReminderDays)
+})
 
 // 跳转到详情页
 const goToDetail = () => {
@@ -139,33 +114,41 @@ const goToDetail = () => {
 // 快速浇水
 const handleQuickWater = () => {
   const now = new Date().toISOString()
-  plantStorage.update(props.plant.id, { lastWateredAt: now })
+  const result = plantStorage.update(props.plant.id, { lastWateredAt: now })
   
-  // 添加历史记录
-  historyStorage.add({
-    plantId: props.plant.id,
-    type: 'water',
-    notes: '快速浇水'
-  })
-  
-  // 触发更新
-  router.go(0)
+  if (result) {
+    // 添加历史记录
+    historyStorage.add({
+      plantId: props.plant.id,
+      type: 'water',
+      notes: '快速浇水'
+    })
+    
+    toast.success(`已为"${props.plant.name}"记录浇水`)
+    emit('update')
+  } else {
+    toast.error('记录浇水失败')
+  }
 }
 
 // 快速施肥
 const handleQuickFertilize = () => {
   const now = new Date().toISOString()
-  plantStorage.update(props.plant.id, { lastFertilizedAt: now })
+  const result = plantStorage.update(props.plant.id, { lastFertilizedAt: now })
   
-  // 添加历史记录
-  historyStorage.add({
-    plantId: props.plant.id,
-    type: 'fertilize',
-    notes: '快速施肥'
-  })
-  
-  // 触发更新
-  router.go(0)
+  if (result) {
+    // 添加历史记录
+    historyStorage.add({
+      plantId: props.plant.id,
+      type: 'fertilize',
+      notes: '快速施肥'
+    })
+    
+    toast.success(`已为"${props.plant.name}"记录施肥`)
+    emit('update')
+  } else {
+    toast.error('记录施肥失败')
+  }
 }
 </script>
 
@@ -179,12 +162,13 @@ const handleQuickFertilize = () => {
   display: flex;
   gap: var(--spacing-md);
   cursor: pointer;
-  transition: box-shadow 0.2s ease;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
   position: relative;
 }
 
 .plant-card:hover {
   box-shadow: var(--shadow-md);
+  transform: translateY(-2px);
 }
 
 .plant-image {
@@ -271,10 +255,22 @@ const handleQuickFertilize = () => {
   height: 8px;
   border-radius: 50%;
   background-color: var(--primary-color);
+  animation: pulse 2s infinite;
 }
 
 .reminder-dot.overdue {
   background-color: var(--danger-color);
+  animation: pulse-red 1s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes pulse-red {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(1.1); }
 }
 
 .reminder-status {
@@ -305,11 +301,16 @@ const handleQuickFertilize = () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  transition: transform 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .action-btn:hover {
   transform: scale(1.1);
+  box-shadow: var(--shadow-sm);
+}
+
+.action-btn:active {
+  transform: scale(0.95);
 }
 
 .water-btn {

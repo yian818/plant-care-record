@@ -20,10 +20,12 @@
         <span>历史</span>
       </router-link>
     </nav>
+    <NotificationContainer />
   </div>
 </template>
 
 <script setup>
+import NotificationContainer from '@/components/NotificationContainer.vue'
 </script>
 
 <style scoped>
